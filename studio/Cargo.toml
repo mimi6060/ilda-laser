@@ -2,6 +2,7 @@
 name = "laser-studio"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "Live laser show studio for the Mac: shapes, text, animation and music-reactive effects, with a browser UI and live preview."
 
 [dependencies]
