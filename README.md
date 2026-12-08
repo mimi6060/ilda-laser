@@ -405,3 +405,13 @@ against a real Pi + DAC chips + laser. Go slowly, verify wiring and
 orientation with `pattern cross` at a low point rate first, and check the
 DAC's analog output with a multimeter/scope before trusting it near a real
 laser diode driver.
+
+## License
+
+The code of this repository is licensed under the
+[Apache License, Version 2.0](LICENSE).
+
+Third-party files keep their own licence: the vendored `tiny_http`
+(`studio/vendor/tiny_http`) and the bundled fonts and other assets, whose
+licence is given beside them. A build with the optional `ableton-link` feature
+also links GPL code: see [Ableton Link](#ableton-link-optional-gpl-off-by-default).
