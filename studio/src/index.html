@@ -3142,7 +3142,7 @@
       <div class="hint" id="lcHelp" hidden>LaserCube : c'est un projecteur complet. Son interlock matériel (clé, connecteur de sécurité)
         reste l'arrêt réel ; Échap et le désarmement du studio n'y suffisent pas. Préférez l'Ethernet au Wi-Fi pour un show.</div>
       <label class="check" title="Une sortie perdue est retentée après 1 s, 2 s, 4 s, 8 s puis toutes les 15 s. Elle revient toujours désarmée."><input type="checkbox" id="outAuto" checked> Reconnexion automatique</label>
-      <details id="artnetPanel" data-search="ShowNET carte SD Art-Net">
+      <details id="artnetPanel" data-search="ShowNET carte SD Art-Net chercher boîtier ArtPoll réseau">
         <summary>ShowNET carte SD (Art-Net)</summary>
         <div class="shownet-help">
           <b>Le ShowNET joue lui-même les fichiers de sa carte SD</b> (voir « Carte SD ShowNET ») : le studio lui envoie seulement, par Art-Net,
@@ -3156,8 +3156,11 @@
           DMX effects » = ArtNet input, puis DIP 10 sur ON et l'adresse DMX sur DIP 1 à 9, sur un réseau avec DHCP. Ce mode exclut le streaming
           (MadMapper) : changer les DIP se fait boîtier éteint.
         </div>
+        <div class="row"><button id="anFind" title="Une question ArtPoll (Art-Net standard) sur chaque réseau de ce Mac : les boîtiers répondent avec leur adresse, leur firmware et leur univers. Aucun DMX, aucune lumière, aucun réglage changé.">Chercher le boîtier sur le réseau</button></div>
+        <div class="hint" id="anFindMsg" role="status"></div>
+        <ul id="anFound" class="an-found"></ul>
         <label for="anTarget">Adresse IP du boîtier (vide : sortie désactivée)</label>
-        <input type="text" id="anTarget" placeholder="192.168.1.60" autocomplete="off" spellcheck="false" title="L'adresse du ShowNET (envoi direct, port 6454). Aucune recherche sur le réseau, aucune diffusion.">
+        <input type="text" id="anTarget" placeholder="192.168.1.60" autocomplete="off" spellcheck="false" title="L'adresse du ShowNET (envoi direct, port 6454). La sortie n'envoie qu'à cette adresse, jamais en diffusion.">
         <div class="row">
           <label for="anProfile">Profil</label><select id="anProfile"></select>
           <label for="anUniverse">Univers</label><input type="number" id="anUniverse" min="0" max="32767" step="1">

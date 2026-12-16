@@ -14,6 +14,7 @@ mod about;
 mod agenda;
 mod applog;
 mod artnet;
+mod artpoll;
 mod audio_out;
 mod audience;
 mod autopilot;
@@ -212,6 +213,17 @@ struct Cli {
     /// and LaserCube on the network), print their ids for --device and exit. Opens no output.
     #[arg(long, conflicts_with_all = ["device", "ponk", "test_output"])]
     list_devices: bool,
+    /// Look for Art-Net nodes, the ShowNET among them (T-537): one ArtPoll
+    /// per network of this Mac, print who answered (address, firmware,
+    /// whether it takes Art-Net in and on which universe) and exit. Sends
+    /// no DMX and changes no node's settings.
+    #[arg(long, conflicts_with_all = ["device", "ponk", "shownet_artnet", "test_output", "list_devices"])]
+    find_artnet: bool,
+    /// Testing only (T-537): « Chercher le boîtier » polls these
+    /// addresses (comma-separated `ip:port`, loopback) instead of the
+    /// network.
+    #[arg(long, hide = true, value_name = "ADDRS", value_delimiter = ',')]
+    test_artpoll: Option<Vec<std::net::SocketAddr>>,
     /// Testing only (T-303): the DACs a scan "finds", as a JSON list of
     /// `{kind, id, name}`. No scan ever touches the network or USB then.
     #[arg(long, hide = true, value_name = "JSON", value_parser = devices::parse_test_devices, conflicts_with = "device")]
@@ -654,6 +666,9 @@ pub struct Shared {
     /// The ShowNET SD card box over Art-Net (artnet.rs, T-301,
     /// `shownet_artnet.json`), shared with the output backend.
     pub shownet_dmx: Arc<artnet::ShowNetDmxStore>,
+    /// « Chercher le boîtier » (artpoll.rs, T-537): the Art-Net nodes
+    /// that answered the last ArtPoll the operator asked for.
+    pub artpoll: Arc<artpoll::Finder>,
     /// The audio interface output (audio_out.rs, T-498,
     /// `audio_output.json`), shared with the output backend.
     pub audio_out: Arc<audio_out::AudioOutStore>,
@@ -1163,6 +1178,11 @@ fn main() -> Result<()> {
         print!("{}", devices::print_list(&found));
         return Ok(());
     }
+    if cli.find_artnet {
+        // ArtPolls only: no output opened, no DMX, nothing armed.
+        print!("{}", artpoll::print_report(&artpoll::search(&artpoll_mode(&cli), artpoll::LISTEN)));
+        return Ok(());
+    }
     if cli.list_controls {
         print!("{}", controls::markdown(&controls::ControlRegistry::build(&presets::catalog())));
         return Ok(());
@@ -1634,6 +1654,16 @@ const AUTOSAVE_SHUTDOWN_WAIT: Duration = Duration::from_secs(3);
 /// The state the studio starts with. Whatever the command line and the
 /// files in the data directory say, it is disarmed (reason « Démarrage »):
 /// arming is not part of any saved state, and there is no option for it.
+/// Where « Chercher le boîtier » polls (T-537): the given loopback
+/// addresses in tests, nothing in any other test studio, else the networks.
+fn artpoll_mode(cli: &Cli) -> artpoll::Mode {
+    match &cli.test_artpoll {
+        Some(addrs) => artpoll::Mode::Loopback(addrs.iter().copied().filter(|a| a.ip().is_loopback()).collect()),
+        None if cli.test_hooks || cli.test_devices.is_some() || cli.test_output.is_some() => artpoll::Mode::Off,
+        None => artpoll::Mode::Network,
+    }
+}
+
 fn startup_state(cli: &Cli) -> Shared {
     // First start ever (T-260): an empty data directory (the instance lock
     // and the logs aside). Read before anything is written.
@@ -1698,6 +1728,7 @@ fn startup_state(cli: &Cli) -> Shared {
         sdbank: sdbank::SdBankStore::load(cli.data_dir.join("sdbank.json")),
         recorder: record::Recorder::default(),
         shownet_dmx,
+        artpoll: Arc::new(artpoll::Finder::new(artpoll_mode(cli))),
         audio_out,
         output_status: None,
         playlist: None,

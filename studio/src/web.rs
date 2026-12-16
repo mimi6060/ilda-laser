@@ -172,6 +172,8 @@ pub const ROUTES: &[(&str, &str, RouteClass)] = &[
     ("POST", "/api/outputs/config", RouteClass::Safety),
     ("GET", "/api/outputs/artnet", RouteClass::Read),
     ("POST", "/api/outputs/artnet", RouteClass::Safety),
+    ("GET", "/api/outputs/artnet/discover", RouteClass::Read),
+    ("POST", "/api/outputs/artnet/discover", RouteClass::Safety),
     ("GET", "/api/outputs/audio", RouteClass::Read),
     ("POST", "/api/outputs/audio", RouteClass::Safety),
     ("POST", "/api/test/output", RouteClass::Test),
@@ -1212,6 +1214,15 @@ fn dispatch(request: &mut Request, shared: &Arc<Mutex<Shared>>, calibration_path
             Ok(cfg) => set_artnet(cfg, shared),
             Err(e) => e,
         },
+        // T-537: the last « Chercher le boîtier » and whether one runs.
+        (Method::Get, "/api/outputs/artnet/discover") => json_response(shared.lock().unwrap().artpoll.view()),
+        (Method::Post, "/api/outputs/artnet/discover") => {
+            // ArtPolls on their own thread (~1.5 s): poll the GET for the
+            // result. Sends no DMX, opens and arms nothing.
+            let finder = Arc::clone(&shared.lock().unwrap().artpoll);
+            finder.start();
+            json_response(finder.view())
+        }
         (Method::Get, "/api/outputs/audio") => {
             let store = Arc::clone(&shared.lock().unwrap().audio_out);
             // Core Audio's device list, outside the lock (nothing is opened).
@@ -9865,6 +9876,37 @@ mod tests {
         // The frame says where the output is.
         let f: serde_json::Value = serde_json::from_str(&t.request("GET", "/api/frame", "").1).unwrap();
         assert_eq!(f["output_state"], "available");
+    }
+
+    /// T-537: « Chercher le boîtier » runs in the background, reports the
+    /// fake box and its universe, and sends it ArtPolls only; a test
+    /// studio without a fake node sends nothing.
+    #[test]
+    fn the_artnet_search_finds_the_box_in_the_background() {
+        use crate::artpoll::{tests::{fake_node, reply}, Finder, Mode};
+        let t = TestServer::start(false);
+        let (code, body) = t.request("POST", "/api/outputs/artnet/discover", "");
+        assert_eq!(code, 200, "{body}");
+        let wait = |t: &TestServer| {
+            let t0 = Instant::now();
+            loop {
+                let v: serde_json::Value = serde_json::from_str(&t.request("GET", "/api/outputs/artnet/discover", "").1).unwrap();
+                if v["searching"] == false || t0.elapsed() > Duration::from_secs(5) {
+                    return v;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        let v = wait(&t);
+        assert_eq!(v["report"]["polled"], json!([]), "off in a test studio: {v}");
+        let (node, got) = fake_node(reply(std::net::Ipv4Addr::new(192, 168, 1, 60), "ShowNET", "Laserworld ShowNET", &[0x80], 0, 0, [5, 0, 0, 0]));
+        t.shared.lock().unwrap().artpoll = Arc::new(Finder::new(Mode::Loopback(vec![node])));
+        assert_eq!(t.request("POST", "/api/outputs/artnet/discover", "").0, 200);
+        let v = wait(&t);
+        let box_ = &v["report"]["nodes"][0];
+        assert_eq!((box_["ip"].as_str(), box_["likely_shownet"].as_bool(), box_["ports"][0]["universe"].as_u64()), (Some("192.168.1.60"), Some(true), Some(5)), "{v}");
+        assert!(got.lock().unwrap().iter().all(|p| p[..] == crate::artpoll::encode_poll()), "ArtPolls only");
+        assert!(t.shared.lock().unwrap().output_mgr.selected().is_none(), "a search opens no output");
     }
 
     /// T-301: the ShowNET SD card box is off until an address is typed,

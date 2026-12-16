@@ -1410,6 +1410,10 @@
   .sfzone .zaudl { margin: 0; white-space: nowrap; }
   .shownet-help { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--warn); border-radius: 6px; background: var(--panel-2); font-size: 12px; }
   .shownet-help[hidden] { display: none; }
+  .an-found { list-style: none; margin: 6px 0; padding: 0; }
+  .an-found li { margin: 4px 0; padding: 6px 8px; border-radius: 6px; background: var(--panel-2); }
+  .an-found li.hint { background: none; padding: 2px 8px; }
+  .an-found button { margin-top: 4px; }
   .shownet-help b { color: var(--warn); }
   .sf-sub { margin-top: 12px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .sfzone { margin-top: 8px; padding: 6px 8px; border: 1px solid #ff4d4f55; border-radius: 6px; }

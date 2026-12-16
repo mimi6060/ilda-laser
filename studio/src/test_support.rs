@@ -82,6 +82,7 @@ pub fn shared() -> Shared {
         sdbank: crate::sdbank::SdBankStore::in_memory(),
         recorder: crate::record::Recorder::default(),
         shownet_dmx,
+        artpoll: std::sync::Arc::new(crate::artpoll::Finder::new(crate::artpoll::Mode::Off)),
         audio_out,
         output_status: None,
         playlist: None,

@@ -403,9 +403,10 @@ $('outAuto').addEventListener('change', async () => {
   const r = await api('POST', '/api/outputs/config', { auto_reconnect: $('outAuto').checked });
   if (r.ok) showDevices(await r.json());
 });
-// ShowNET SD card over Art-Net (T-301): the box's address is typed, never
-// searched for. Saved only while that output is disconnected; the box then
-// appears in the list above. Its live report comes with every frame.
+// ShowNET SD card over Art-Net (T-301): the box's address is typed, or
+// picked from « Chercher le boîtier » (T-537, ArtPolls only). Saved only
+// while that output is disconnected; the box then appears in the list
+// above. Its live report comes with every frame.
 async function loadArtnet() {
   try { showArtnet(await apiJson('GET', '/api/outputs/artnet', undefined, { cache: 'no-store' })); } catch { /* next time */ }
 }
@@ -442,6 +443,70 @@ $('anSave').addEventListener('click', async () => {
   } else {
     $('anMsg').textContent = await r.text();
     $('anMsg').classList.add('sf-error');
+  }
+});
+// « Chercher le boîtier » (T-537): one ArtPoll per network of this Mac,
+// on the studio's side; the page polls for the answers. « Utiliser » only
+// fills the fields: the operator still saves, connects and arms.
+function showFound(v) {
+  const list = $('anFound');
+  list.replaceChildren();
+  const r = v.report;
+  if (v.searching) { $('anFindMsg').textContent = 'Recherche en cours…'; return; }
+  if (!r) { $('anFindMsg').textContent = ''; return; }
+  const boxes = r.nodes.filter(n => !n.this_computer);
+  $('anFindMsg').textContent = boxes.length ? `${boxes.length} boîtier(s) Art-Net trouvé(s) en ${r.took_ms} ms.` : 'Aucun boîtier n\'a répondu.';
+  $('anFindMsg').classList.toggle('sf-error', !boxes.some(n => n.ports.some(p => p.art_net_in)));
+  for (const n of r.nodes) {
+    const li = document.createElement('li');
+    const head = document.createElement('div');
+    const name = n.long_name || n.short_name || 'Nœud Art-Net';
+    const tags = [n.likely_shownet ? 'ShowNET probable' : '', n.this_computer ? 'ce Mac' : '', n.via ? `via ${n.via}` : 'autre sous-réseau'].filter(Boolean).join(' · ');
+    head.innerHTML = '<b></b> <code></code> <span class="hint"></span>';
+    head.children[0].textContent = name;
+    head.children[1].textContent = n.ip;
+    head.children[2].textContent = `${tags} · firmware ${n.firmware}`;
+    const verdict = document.createElement('div');
+    verdict.className = 'hint';
+    verdict.textContent = n.verdict + (n.report ? ` État : ${n.report}` : '');
+    li.append(head, verdict);
+    const port = n.ports.find(p => p.art_net_in);
+    if (port && !n.this_computer) {
+      const use = document.createElement('button');
+      use.textContent = 'Utiliser';
+      use.title = 'Remplit l\'adresse et l\'univers ; il reste à enregistrer puis « Connecter ».';
+      use.addEventListener('click', () => {
+        $('anTarget').value = n.ip;
+        $('anUniverse').value = port.universe;
+        $('anMsg').textContent = `Adresse ${n.ip}, univers ${port.universe} : vérifiez le profil et l'adresse DMX, puis « Enregistrer ».`;
+        $('anMsg').classList.remove('sf-error');
+      });
+      li.append(use);
+    }
+    list.append(li);
+  }
+  for (const text of [...r.warnings, ...r.hints]) {
+    const li = document.createElement('li');
+    li.className = 'hint';
+    li.textContent = text;
+    list.append(li);
+  }
+}
+$('anFind').addEventListener('click', async () => {
+  $('anFind').disabled = true;
+  try {
+    let v = await apiJson('POST', '/api/outputs/artnet/discover');
+    showFound(v);
+    for (let i = 0; v.searching && i < 40; i++) {
+      await new Promise(ok => setTimeout(ok, 250));
+      v = await apiJson('GET', '/api/outputs/artnet/discover', undefined, { cache: 'no-store' });
+    }
+    showFound(v);
+  } catch (e) {
+    $('anFindMsg').textContent = `Recherche impossible : ${e.message || e}`;
+    $('anFindMsg').classList.add('sf-error');
+  } finally {
+    $('anFind').disabled = false;
   }
 });
 // Audio interface (T-498): an oscilloscope, or a DC-coupled interface.
